@@ -71,7 +71,8 @@ class _ReadingBadgesPageState extends State<ReadingBadgesPage> {
   void initState() {
     super.initState();
     final db = context.read<AppDb>();
-    context.read<AppLogger>().log('ReadingBadgesPage.open');
+    // Après le premier frame : le logger notifie ses écouteurs, interdit pendant un build
+    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)context.read<AppLogger>().log('ReadingBadgesPage.open');});
     _stream = db.watchEarnedBadges();
     ReadingBadgeEvaluator(db).syncMilestoneBadgesFromProgress().whenComplete(() {
       if (!mounted) return;
@@ -129,7 +130,7 @@ class _ReadingBadgesPageState extends State<ReadingBadgesPage> {
         if (_loggedEarnedCount != earned.length) {
           _loggedEarnedCount = earned.length;
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) ctx.read<AppLogger>().log('ReadingBadgesPage.badgesLoaded', {
+            if (mounted) context.read<AppLogger>().log('ReadingBadgesPage.badgesLoaded', {
               'earnedCount': earned.length,
               'earnedIds': earned.keys.join(', '),
             });
