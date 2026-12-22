@@ -1,8 +1,9 @@
 import 'dart:io';
 
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+
+import '../../../core/safe_io.dart';
 
 /// Télécharge une couverture (depuis coverUrl) et la stocke dans /documents/covers/.
 /// Gère aussi la sauvegarde des photos prises au scan (couverture et dos).
@@ -56,26 +57,20 @@ class CoverCacheService {
     required String bookId,
     required String? coverUrl,
   }) async {
-    if (coverUrl == null || coverUrl.trim().isEmpty) return null;
+    if (!isSafeId(bookId)) return null;
 
     try {
-      final uri = Uri.tryParse(coverUrl);
-      if (uri == null) return null;
-
-      final res = await http.get(uri);
-      if (res.statusCode != 200) return null;
-
-      final bytes = res.bodyBytes;
-      if (bytes.isEmpty) return null;
+      final res = await fetchHttps(coverUrl);
+      if (res == null || res.bytes.isEmpty) return null;
 
       String ext = '.jpg';
-      final ct = (res.headers['content-type'] ?? '').toLowerCase();
+      final ct = res.type;
       if (ct.contains('png')) ext = '.png';
       if (ct.contains('webp')) ext = '.webp';
 
       final dir = await coversDir();
       final file = File(p.join(dir.path, '$bookId$ext'));
-      await file.writeAsBytes(bytes, flush: true);
+      await file.writeAsBytes(res.bytes, flush: true);
       return file.path;
     } catch (_) {
       return null;

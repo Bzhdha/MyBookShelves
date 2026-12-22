@@ -1,3 +1,5 @@
+import '../core/safe_io.dart';
+
 class ExportLibrary {
   final int version;
   final DateTime exportedAt;
@@ -167,7 +169,7 @@ class ExportBook {
       };
 
   static ExportBook fromJson(Map<String, dynamic> json) => ExportBook(
-        id: json['id'] as String,
+        id: isSafeId(json['id'] as String) ? json['id'] as String : throw const FormatException('Identifiant de livre invalide'),
         isbn: json['isbn'] as String?,
         title: json['title'] as String,
         seriesId: json['seriesId'] as String?,

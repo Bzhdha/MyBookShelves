@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/safe_io.dart';
 import '../../../db/app_db.dart';
 import '../../import_export/data/library_transfer_service.dart';
 
@@ -87,16 +88,7 @@ class FamilyTransferService {
   /// - délègue l'import v2 (library.json) à ton flow existant (ImportPlan + conflicts) si tu veux
   /// - puis importe users + userCopyMetas (family.json) en "last write wins"
   Future<Map<String, dynamic>?> readFamilyJson(File zip) async {
-    final bytes = await zip.readAsBytes();
-    final archive = ZipDecoder().decodeBytes(bytes);
-
-    final entry = archive.files.firstWhere(
-      (f) => f.name == 'family.json',
-      orElse: () => throw StateError('family.json introuvable'),
-    );
-
-    final text = utf8.decode(entry.content as List<int>);
-    return jsonDecode(text) as Map<String, dynamic>;
+    return zipJson(await openZip(zip), 'family.json');
   }
 
   Future<void> importFamilyJsonLastWriteWins(Map<String, dynamic> familyJson) async {

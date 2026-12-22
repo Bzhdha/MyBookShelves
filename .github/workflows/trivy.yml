@@ -26,8 +26,8 @@ jobs:
         with:
           flutter-version: '3.41.8'
           channel: stable
-      # Résout les versions réellement embarquées par le build avant l'analyse
-      - run: flutter pub get
+      # Versions exactes du build, celles de pubspec.lock
+      - run: flutter pub get --enforce-lockfile
         working-directory: bd_library_app
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

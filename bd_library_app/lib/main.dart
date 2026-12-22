@@ -21,7 +21,7 @@ import 'features/import_export/data/imported_library_store.dart';
 import 'features/settings/data/llm_key_store.dart';
 import 'features/settings/data/scan_settings_store.dart';
 import 'features/settings/data/app_lock_store.dart';
-import 'features/auth/ui/app_lock_screen.dart';
+import 'features/auth/ui/app_lock_gate.dart';
 import 'features/books/data/cover_scan_service.dart';
 import 'features/books/data/cover_search_service.dart';
 import 'features/shelves/data/shelves_repository.dart';
@@ -118,57 +118,8 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Bibliothèque BD',
       theme: buildBdTheme(),
-      home: const _AppLockGate(),
+      builder: (_, c) => AppLockGate(child: c!),
+      home: const NewHomePage(),
     );
-  }
-}
-
-/// Shows [AppLockScreen] on first launch and on resume when lock is enabled.
-class _AppLockGate extends StatefulWidget {
-  const _AppLockGate();
-
-  @override
-  State<_AppLockGate> createState() => _AppLockGateState();
-}
-
-class _AppLockGateState extends State<_AppLockGate> with WidgetsBindingObserver {
-  bool _locked = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkLock());
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) {
-      final lockEnabled = context.read<AppLockStore>().enabled;
-      if (lockEnabled && mounted) setState(() => _locked = true);
-    } else if (state == AppLifecycleState.resumed && _locked) {
-      // keep showing lock screen — user must authenticate
-    }
-  }
-
-  void _checkLock() {
-    final lockEnabled = context.read<AppLockStore>().enabled;
-    if (lockEnabled && mounted) setState(() => _locked = true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_locked) {
-      return AppLockScreen(onUnlocked: () {
-        if (mounted) setState(() => _locked = false);
-      });
-    }
-    return const NewHomePage();
   }
 }

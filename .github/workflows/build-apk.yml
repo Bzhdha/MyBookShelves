@@ -1,95 +1,99 @@
-# Build Flutter APK via GitHub Actions (sans avoir à builder avec les plugins en local)
-# Déclenchement : manuel (workflow_dispatch) ou à chaque push sur main
+# Tests + APK Flutter. La clé de signature n'est lue que par le job « sign », sans code tiers.
 name: Build APK
-
 on:
   workflow_dispatch:
+  pull_request:
+    paths: ['bd_library_app/**', '.github/workflows/build-apk.yml']
   push:
-    branches: [main, master]
-    paths:
-      - 'bd_library_app/**'
-
+    branches: [main]
+    paths: ['bd_library_app/**', '.github/workflows/build-apk.yml']
+permissions:
+  contents: read
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: bd_library_app
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: '3.41.8'
-          channel: 'stable'
-          cache: true
-
-      - name: Cache pub dependencies
-        uses: actions/cache@v4
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter test --timeout 60s
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: bd_library_app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: |
-            ~/.pub-cache
-          key: pub-${{ hashFiles('bd_library_app/pubspec.lock') }}
-          restore-keys: pub-
-
-      - name: Cache Gradle
-        uses: actions/cache@v4
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: '3.41.8'
+          channel: stable
+          cache: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-            ~/.gradle/caches/build-cache-1
-          key: gradle-${{ hashFiles('bd_library_app/android/gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('bd_library_app/android/**/*.gradle*') }}-${{ hashFiles('bd_library_app/pubspec.lock') }}
-          restore-keys: |
-            gradle-${{ hashFiles('bd_library_app/android/gradle/wrapper/gradle-wrapper.properties') }}-
-            gradle-
-
+          key: gradle-${{ hashFiles('bd_library_app/android/**/*.gradle*', 'bd_library_app/android/gradle/wrapper/gradle-wrapper.properties', 'bd_library_app/pubspec.lock') }}
+          restore-keys: gradle-
       - name: Install CMake for NDK builds
         run: yes | ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager "cmake;3.22.1"
-
-      - name: Get dependencies
-        run: flutter pub get
-
-      - name: Run tests
-        run: |
-          timeout 45 flutter test || echo "::warning::Tests failed or timed out — skipping (temporary)"
-
-      - name: Setup signing
+      - run: flutter pub get --enforce-lockfile
+      # Sans key.properties, Gradle signe avec la clé de debug ; « sign » remplace ensuite cette signature
+      - run: flutter build apk --release --target-platform android-arm64 --no-pub --obfuscate --split-debug-info=.debug-info/
+        env:
+          GRADLE_OPTS: -Dorg.gradle.daemon=false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk-non-signe
+          path: bd_library_app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: debug-symbols
+          path: bd_library_app/.debug-info/
+          include-hidden-files: true
+  sign:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-non-signe
+      - name: Sign APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > android/app/bdlibrary.jks
-          echo "storePassword=$KEYSTORE_PASSWORD" > android/key.properties
-          echo "keyPassword=$KEY_PASSWORD" >> android/key.properties
-          echo "keyAlias=$KEY_ALIAS" >> android/key.properties
-          echo "storeFile=bdlibrary.jks" >> android/key.properties
-
-      - name: Build APK (arm64 only)
-        env:
-          # No daemon in CI: containers are ephemeral, daemon lifecycle adds overhead
-          GRADLE_OPTS: "-Dorg.gradle.daemon=false"
-        run: flutter build apk --release --target-platform android-arm64 --no-pub --obfuscate --split-debug-info=.debug-info/
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+          set -euo pipefail
+          umask 077
+          K="$RUNNER_TEMP/k.jks"; trap 'rm -f "$K"' EXIT
+          printf %s "$KEYSTORE_BASE64" | base64 -d > "$K"
+          A=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$A" sign --ks "$K" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD app-release.apk
+          "$A" verify --print-certs app-release.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-release-arm64
-          path: bd_library_app/build/app/outputs/flutter-apk/app-release.apk
-
-      - name: Upload debug symbols
-        uses: actions/upload-artifact@v4
-        with:
-          name: debug-symbols
-          path: bd_library_app/.debug-info/
+          path: app-release.apk

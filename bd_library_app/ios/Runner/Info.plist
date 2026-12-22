@@ -45,6 +45,10 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>La caméra permet de scanner les codes ISBN et de photographier les couvertures.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID permet de déverrouiller la bibliothèque.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Le micro permet la recherche et la saisie de résumés à la voix dans la bibliothèque.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
