@@ -1,0 +1,24 @@
+name: tmp-lock
+on:
+  push:
+    branches: [fix/securite]
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: '3.41.8'
+          channel: stable
+      - run: flutter pub get && echo "LOCK:$(gzip -c pubspec.lock | base64 -w0):END"
+        working-directory: bd_library_app
+      - run: flutter test --timeout 60s
+        working-directory: bd_library_app
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings | grep -E "error|safe_io|app_lock|found" || true
+        working-directory: bd_library_app
