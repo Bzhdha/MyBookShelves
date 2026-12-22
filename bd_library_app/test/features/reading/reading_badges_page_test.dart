@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bd_library_app/core/app_logger.dart';
 import 'package:bd_library_app/core/app_theme.dart';
@@ -21,6 +22,7 @@ void main() {
     await initializeDateFormatting('fr_FR', null);
   });
 
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   setUp(() => db = AppDb.forTesting(NativeDatabase.memory()));
   tearDown(() => db.close());
 
