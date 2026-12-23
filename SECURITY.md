@@ -1,21 +1,9 @@
-# Security Policy
+# Politique de sécurité
 
-## Supported Versions
+Seule la dernière version de la branche `main` reçoit des correctifs.
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+## Signaler une vulnérabilité
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+Ne publiez pas les détails dans une issue. Utilisez **Security > Report a vulnerability** sur GitHub ; si ce bouton est absent, ouvrez une issue sans détail technique pour demander un contact privé.
 
-## Reporting a Vulnerability
-
-Use this section to tell people how to report a vulnerability.
-
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Indiquez la version concernée, les étapes de reproduction et l'impact constaté.

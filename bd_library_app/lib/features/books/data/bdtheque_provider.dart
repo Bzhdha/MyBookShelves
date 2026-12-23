@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:html/parser.dart' as html_parser;
+import '../../../core/safe_io.dart';
 import '../../../models/bd_metadata.dart';
 
 final _tomeRegex = RegExp(r'Tome\s*(\d+)', caseSensitive: false);
@@ -22,7 +23,7 @@ class BdThequeProvider {
       if (href == null) return null;
       final albumUrl = href.startsWith('http') ? href : 'https://www.bdtheque.com$href';
 
-      final albumResp = await http.get(Uri.parse(albumUrl), headers: {
+      final albumResp = await http.get(httpsUri(albumUrl)!, headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; bd_library_app/1.0)',
         'Accept': 'text/html,application/xhtml+xml',
       }).timeout(const Duration(seconds: 8));
@@ -50,7 +51,7 @@ class BdThequeProvider {
       final coverImg = doc.querySelector('img[src*="/Couvertures/"]');
       if (coverImg != null) {
         coverUrl = coverImg.attributes['src'];
-        if (coverUrl != null && !coverUrl.startsWith('http')) coverUrl = 'https://www.bdtheque.com$coverUrl';
+        if (coverUrl != null) coverUrl = httpsUri(coverUrl.startsWith('http') ? coverUrl : 'https://www.bdtheque.com$coverUrl')?.toString();
       }
 
       if (title == null || title.isEmpty) return null;

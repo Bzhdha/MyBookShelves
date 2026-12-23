@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/safe_io.dart';
 import '../../../db/app_db.dart';
 import '../../../models/export_model.dart';
 import '../../reading/domain/reading_badge_evaluator.dart';
@@ -271,11 +272,11 @@ class LibraryTransferService {
 
   /// Charge une bibliothèque depuis un fichier JSON ou ZIP (sans l'importer en BDD).
   Future<ExportLibrary?> readLibraryFromFile(File file) async {
-    final path = file.path.toLowerCase();
-    if (path.endsWith('.zip')) {
-      return _readLibraryJsonFromZip(file);
+    try {
+      return await (file.path.toLowerCase().endsWith('.zip') ? _readLibraryJsonFromZip(file) : _readLibraryJsonFromFile(file));
+    } catch (_) {
+      return null;
     }
-    return _readLibraryJsonFromFile(file);
   }
 
   /// Choisir un fichier bibliothèque (JSON ou ZIP).
@@ -772,7 +773,7 @@ class LibraryTransferService {
   }
 
   Future<ExportLibrary> _readLibraryJsonFromFile(File jsonFile) async {
-    final jsonText = await jsonFile.readAsString();
+    final jsonText = await readJsonFile(jsonFile);
     final map = jsonDecode(jsonText) as Map<String, dynamic>;
     return ExportLibrary.fromJson(map);
   }
@@ -782,35 +783,17 @@ class LibraryTransferService {
   /// ----------------------------
 
   Future<ExportLibrary> _readLibraryJsonFromZip(File zipFile) async {
-    final bytes = await zipFile.readAsBytes();
-    final archive = ZipDecoder().decodeBytes(bytes);
-
-    final jsonEntry = archive.files.firstWhere(
-      (f) => f.name == 'library.json',
-      orElse: () => throw StateError('library.json introuvable dans le ZIP'),
-    );
-
-    final jsonText = utf8.decode(jsonEntry.content as List<int>);
-    final map = jsonDecode(jsonText) as Map<String, dynamic>;
-    return ExportLibrary.fromJson(map);
+    return ExportLibrary.fromJson(zipJson(await openZip(zipFile), 'library.json'));
   }
 
   Future<void> _extractCoversToAppDir(File zipFile) async {
-    final bytes = await zipFile.readAsBytes();
-    final archive = ZipDecoder().decodeBytes(bytes);
+    final archive = await openZip(zipFile);
 
     final doc = await getApplicationDocumentsDirectory();
     final coversDir = Directory(p.join(doc.path, 'covers'));
     if (!await coversDir.exists()) await coversDir.create(recursive: true);
 
-    for (final f in archive.files) {
-      if (!f.isFile) continue;
-      if (!f.name.startsWith('covers/')) continue;
-
-      final filename = p.basename(f.name);
-      final out = File(p.join(coversDir.path, filename));
-      await out.writeAsBytes(f.content as List<int>, flush: true);
-    }
+    await extractCovers(archive, coversDir);
   }
 
   Future<void> _linkCoversToBooks() async {
