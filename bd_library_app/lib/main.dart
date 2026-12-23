@@ -115,11 +115,11 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return AppLockGate(app: (b) => MaterialApp(
       title: 'Bibliothèque BD',
       theme: buildBdTheme(),
-      builder: (_, c) => AppLockGate(child: c!),
+      builder: b,
       home: const NewHomePage(),
-    );
+    ));
   }
 }

@@ -1,7 +1,4 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 import '../../../db/app_db.dart';
@@ -71,10 +68,7 @@ class _CoverSearchSheetState extends State<CoverSearchSheet> {
         final path = await cache.downloadCoverToLocalPath(bookId: widget.book.id, coverUrl: candidate.url);
         if (path != null && mounted) await bookSvc.updateBookCoverFromScan(widget.book.id, path);
       } else {
-        final bytes = await _downloadBytes(candidate.url);
-        if (bytes != null && mounted) {
-          await cache.saveLocalImage(bookId: widget.book.id, imageBytes: bytes, suffix: 'back');
-        }
+        await cache.downloadBackCover(bookId: widget.book.id, url: candidate.url);
       }
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -82,14 +76,6 @@ class _CoverSearchSheetState extends State<CoverSearchSheet> {
       if (!mounted) return;
       setState(() { _applying = false; _error = e.toString(); });
     }
-  }
-
-  Future<Uint8List?> _downloadBytes(String url) async {
-    try {
-      final r = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 20));
-      if (r.statusCode != 200 || r.bodyBytes.isEmpty) return null;
-      return r.bodyBytes;
-    } catch (_) { return null; }
   }
 
   @override

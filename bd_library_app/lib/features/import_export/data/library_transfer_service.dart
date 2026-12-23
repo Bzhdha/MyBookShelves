@@ -793,15 +793,7 @@ class LibraryTransferService {
     final coversDir = Directory(p.join(doc.path, 'covers'));
     if (!await coversDir.exists()) await coversDir.create(recursive: true);
 
-    for (final f in archive.files) {
-      if (!f.isFile) continue;
-      if (!f.name.startsWith('covers/') || f.size > kMaxImg) continue;
-
-      final filename = p.basename(f.name);
-      if (!isSafeId(p.basenameWithoutExtension(filename)) || !const {'.jpg', '.jpeg', '.png', '.webp'}.contains(p.extension(filename).toLowerCase())) continue;
-      final out = File(p.join(coversDir.path, filename));
-      await out.writeAsBytes(f.content as List<int>, flush: true);
-    }
+    await extractCovers(archive, coversDir);
   }
 
   Future<void> _linkCoversToBooks() async {

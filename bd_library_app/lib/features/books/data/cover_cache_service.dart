@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
@@ -50,6 +51,9 @@ class CoverCacheService {
     await backFile.writeAsBytes(coverBytes, flush: true);
     await coverFile.writeAsBytes(backBytes, flush: true);
   }
+
+  /// Télécharge le dos (HTTPS, taille bornée) ; chemin local, ou null si échec.
+  Future<String?> downloadBackCover({required String bookId,required String? url,http.Client? client})async{if(!isSafeId(bookId))return null;try{final r=await fetchHttps(url,client:client);return r==null||r.bytes.isEmpty?null:await saveLocalImage(bookId:bookId,imageBytes:r.bytes,suffix:'back');}catch(_){return null;}}
 
   /// Retourne le path local (ou null si échec).
   /// Le fichier est nommé "<bookId>.<ext>"
